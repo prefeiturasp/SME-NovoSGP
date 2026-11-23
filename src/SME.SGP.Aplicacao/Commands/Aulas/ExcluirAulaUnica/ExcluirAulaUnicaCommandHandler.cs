@@ -36,7 +36,7 @@ namespace SME.SGP.Aplicacao
             if (await mediator.Send(new AulaPossuiAvaliacaoQuery(aula, request.Usuario.CodigoRf), cancellationToken))
                 throw new NegocioException("Aula com avaliação vinculada. Para excluir esta aula primeiro deverá ser excluída a avaliação.");            
 
-            if (!request.Usuario.EhGestorEscolar())
+            if (!request.Usuario.EhGestorEscolar() && !await EhProfessorDaAulaComAbrangenciaNaTurma(aula, request.Usuario))
                 await ValidarComponentesDoProfessor(aula.TurmaId, long.Parse(aula.DisciplinaId), aula.DataAula, request.Usuario);
 
             if (aula.WorkflowAprovacaoId.HasValue)
@@ -132,6 +132,16 @@ namespace SME.SGP.Aplicacao
 
             if (!resultadoValidacao.resultado)
                 throw new NegocioException(resultadoValidacao.mensagem);
+        }
+
+        private async Task<bool> EhProfessorDaAulaComAbrangenciaNaTurma(Aula aula, Usuario usuario)
+        {
+            if (string.IsNullOrWhiteSpace(aula.ProfessorRf) || aula.ProfessorRf != usuario.CodigoRf)
+                return false;
+
+            var abrangenciaTurma = await mediator.Send(new ObterAbrangenciaTurmaQuery(aula.TurmaId, usuario.Login, usuario.PerfilAtual));
+
+            return abrangenciaTurma.NaoEhNulo();
         }
     }
 }
