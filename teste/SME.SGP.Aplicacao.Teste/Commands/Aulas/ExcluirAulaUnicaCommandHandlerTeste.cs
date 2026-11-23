@@ -151,6 +151,62 @@ namespace SME.SGP.Aplicacao.Teste.Commands.Aulas
             _mediatorMock.Verify(m => m.Send(It.IsAny<RemoverArquivosExcluidosCommand>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
+        [Fact(DisplayName = "Deve excluir sem validar atribuicao quando o usuario for o professor da aula e tiver abrangencia na turma")]
+        public async Task Handle_QuandoProfessorDaAulaComAbrangencia_NaoDeveValidarComponentesDoProfessor()
+        {
+            var comando = CriarComandoFake(false);
+            comando.Usuario.Login = comando.Usuario.CodigoRf;
+            comando.Aula.ProfessorRf = comando.Usuario.CodigoRf;
+
+            _mediatorMock.Setup(m => m.Send(It.IsAny<AulaPossuiAvaliacaoQuery>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(false);
+            _mediatorMock.Setup(m => m.Send(It.Is<ObterAbrangenciaTurmaQuery>(q => q.TurmaCodigo == comando.Aula.TurmaId
+                                                                                  && q.Login == comando.Usuario.Login
+                                                                                  && !q.ConsideraHistorico), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(new SME.SGP.Dto.AbrangenciaFiltroRetorno());
+
+            var retorno = await _commandHandler.Handle(comando, default);
+
+            RemoveAcentos(retorno.Mensagens.FirstOrDefault()).Should().BeEquivalentTo("Aula excluida com sucesso.");
+            _mediatorMock.Verify(m => m.Send(It.IsAny<ValidarComponentesDoProfessorCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+            _repositorioAulaMock.Verify(r => r.SalvarAsync(It.Is<Aula>(a => a.Excluido)), Times.Once);
+        }
+
+        [Fact(DisplayName = "Deve validar atribuicao quando o usuario for o professor da aula mas nao tiver abrangencia na turma")]
+        public async Task Handle_QuandoProfessorDaAulaSemAbrangencia_DeveValidarComponentesDoProfessor()
+        {
+            var comando = CriarComandoFake(false);
+            comando.Usuario.Login = comando.Usuario.CodigoRf;
+            comando.Aula.ProfessorRf = comando.Usuario.CodigoRf;
+
+            _mediatorMock.Setup(m => m.Send(It.IsAny<AulaPossuiAvaliacaoQuery>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(false);
+            _mediatorMock.Setup(m => m.Send(It.IsAny<ObterAbrangenciaTurmaQuery>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync((SME.SGP.Dto.AbrangenciaFiltroRetorno)null);
+            _mediatorMock.Setup(m => m.Send(It.IsAny<ValidarComponentesDoProfessorCommand>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync((false, "Sem atribuicao na data."));
+
+            var excecao = await Assert.ThrowsAsync<NegocioException>(() => _commandHandler.Handle(comando, default));
+
+            excecao.Message.Should().Be("Sem atribuicao na data.");
+        }
+
+        [Fact(DisplayName = "Deve validar atribuicao quando o usuario nao for o professor da aula")]
+        public async Task Handle_QuandoNaoForProfessorDaAula_NaoDeveConsultarAbrangencia()
+        {
+            var comando = CriarComandoFake(false);
+            comando.Aula.ProfessorRf = "999999";
+
+            _mediatorMock.Setup(m => m.Send(It.IsAny<AulaPossuiAvaliacaoQuery>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(false);
+            _mediatorMock.Setup(m => m.Send(It.IsAny<ValidarComponentesDoProfessorCommand>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync((false, "Sem atribuicao na data."));
+
+            await Assert.ThrowsAsync<NegocioException>(() => _commandHandler.Handle(comando, default));
+
+            _mediatorMock.Verify(m => m.Send(It.IsAny<ObterAbrangenciaTurmaQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
         private static string RemoveAcentos(string texto)
         {
             var normalized = texto.Normalize(NormalizationForm.FormD);
