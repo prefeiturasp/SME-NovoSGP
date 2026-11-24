@@ -54,18 +54,17 @@ namespace SME.SGP.Aplicacao
             var aulasRecorrencia = await repositorioAulaConsulta.ObterAulasRecorrencia(aulaOrigem.AulaPaiId ?? aulaOrigem.Id, aulaOrigem.Id, fimRecorrencia);
             listaAlteracoesFrequencia.AddRange(aulasRecorrencia.Select(aula => aula.Id));
             var listaProcessos = await IncluirAulasEmManutencao(aulaOrigem, aulasRecorrencia);
-            var usuarioPossuiAbrangenciaTurma = await UsuarioPossuiAbrangenciaNaTurma(aulaOrigem.TurmaId, request.Usuario);
 
             try
             {
                 var listaExclusoes = new List<(DateTime dataAula, bool sucesso, string mensagem, bool existeFrequente, bool existePlanoAula)>
                 {
-                    await TratarExclusaoAula(aulaOrigem, request.Usuario, usuarioPossuiAbrangenciaTurma)
+                    await TratarExclusaoAula(aulaOrigem, request.Usuario)
                 };
 
                 foreach (var aulaRecorrente in aulasRecorrencia)
                 {
-                    listaExclusoes.Add(await TratarExclusaoAula(aulaRecorrente, request.Usuario, usuarioPossuiAbrangenciaTurma));
+                    listaExclusoes.Add(await TratarExclusaoAula(aulaRecorrente, request.Usuario));
                 }
 
                 await NotificarUsuario(aulaOrigem.Id, listaExclusoes, request.Usuario, request.ComponenteCurricularNome, aulaOrigem.Turma);
@@ -136,14 +135,14 @@ namespace SME.SGP.Aplicacao
             }
         }
 
-        private async Task<(DateTime dataAula, bool sucesso, string mensagem, bool existeFrequente, bool existePlanoAula)> TratarExclusaoAula(Aula aula, Usuario usuario, bool usuarioPossuiAbrangenciaTurma)
+        private async Task<(DateTime dataAula, bool sucesso, string mensagem, bool existeFrequente, bool existePlanoAula)> TratarExclusaoAula(Aula aula, Usuario usuario)
         {
             try
             {
                 var existeFrequencia = await mediator.Send(new ObterAulaPossuiFrequenciaQuery(aula.Id));
                 var existePlanoAula = await mediator.Send(new ObterAulaPossuiPlanoAulaQuery(aula.Id));
 
-                await ExcluirAula(aula, usuario, usuarioPossuiAbrangenciaTurma);
+                await ExcluirAula(aula, usuario);
 
                 return (aula.DataAula, true, string.Empty, existeFrequencia, existePlanoAula);
             }
@@ -153,13 +152,12 @@ namespace SME.SGP.Aplicacao
             }
         }
 
-        private async Task ExcluirAula(Aula aula, Usuario usuario, bool usuarioPossuiAbrangenciaTurma)
+        private async Task ExcluirAula(Aula aula, Usuario usuario)
         {
             if (await mediator.Send(new AulaPossuiAvaliacaoQuery(aula, usuario.CodigoRf)))
                 throw new NegocioException("Aula com avaliação vinculada. Para excluir esta aula primeiro deverá ser excluída a avaliação.");
 
-            if (!(usuarioPossuiAbrangenciaTurma && EhProfessorDaAula(aula, usuario)))
-                await ValidarComponentesDoProfessor(aula.TurmaId, long.Parse(aula.DisciplinaId), aula.DataAula, usuario);
+            await ValidarComponentesDoProfessor(aula.TurmaId, long.Parse(aula.DisciplinaId), aula.DataAula, usuario);
 
             if (aula.WorkflowAprovacaoId.HasValue)
                 await PulicaFilaSgp(RotasRabbitSgp.WorkflowAprovacaoExcluir, aula.WorkflowAprovacaoId.Value, usuario);
@@ -189,16 +187,6 @@ namespace SME.SGP.Aplicacao
 
             if (!resultado)
                 throw new NegocioException(mensagem);
-        }
-
-        private static bool EhProfessorDaAula(Aula aula, Usuario usuario)
-            => !string.IsNullOrWhiteSpace(aula.ProfessorRf) && aula.ProfessorRf == usuario.CodigoRf;
-
-        private async Task<bool> UsuarioPossuiAbrangenciaNaTurma(string turmaCodigo, Usuario usuario)
-        {
-            var abrangenciaTurma = await mediator.Send(new ObterAbrangenciaTurmaQuery(turmaCodigo, usuario.Login, usuario.PerfilAtual));
-
-            return abrangenciaTurma.NaoEhNulo();
         }
 
         private async Task<IEnumerable<ProcessoExecutando>> IncluirAulasEmManutencao(Aula aulaOrigem, IEnumerable<Aula> aulasRecorrencia)
