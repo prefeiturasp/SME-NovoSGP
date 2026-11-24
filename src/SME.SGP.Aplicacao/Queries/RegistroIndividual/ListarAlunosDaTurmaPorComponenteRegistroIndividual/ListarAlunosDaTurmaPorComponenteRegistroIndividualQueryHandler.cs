@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using SME.SGP.Dominio;
 using SME.SGP.Dominio.Interfaces;
 using SME.SGP.Infra;
@@ -55,7 +55,11 @@ namespace SME.SGP.Aplicacao
 
             var dadosAlunos = await mediator.Send(new ObterDadosAlunosQuery(request.Turma.CodigoTurma, request.Turma.AnoLetivo, periodoEscolar, true));
 
-            var dadosAlunosAgrupados = dadosAlunos.GroupBy(x => x.CodigoEOL).SelectMany(y => y.OrderBy(a => a.SituacaoCodigo).Take(1));
+            var dadosAlunosAgrupados = dadosAlunos.GroupBy(x => x.CodigoEOL).Select(y => y
+                    .OrderByDescending(a => a.EstaAtivo())
+                    .ThenByDescending(a => a.DataMatricula)
+                    .ThenByDescending(a => a.DataSituacao)
+                    .First());
 
             var periodoEscolarInicio = periodosEscolares.FirstOrDefault();
 
