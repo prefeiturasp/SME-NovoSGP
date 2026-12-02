@@ -30,7 +30,15 @@ namespace SME.SGP.Aplicacao
             else
             {
                 var codigosComponentesBusca = new List<long>() { componenteCodigo };
-                var periodoEscolar = await mediator.Send(new ObterPeriodosEscolaresPorComponenteBimestreTurmaQuery(turmaCodigo, codigosComponentesBusca.ToArray(), bimestre, usuarioLogado.EhSomenteProfessorCj()));
+
+                if (componenteCodigo.EhIdComponenteCurricularTerritorioSaberAgrupado())
+                {
+                    var componentesCorrelacionados = await mediator.Send(new ObterComponentesTerritorioAgrupamentoCorrelacionadosQuery(new long[] { componenteCodigo }));
+                    if (componentesCorrelacionados.NaoEhNulo() && componentesCorrelacionados.Any())
+                        codigosComponentesBusca.AddRange(componentesCorrelacionados.Select(c => c.Codigo));
+                }
+
+                var periodoEscolar = await mediator.Send(new ObterPeriodosEscolaresPorComponenteBimestreTurmaQuery(turmaCodigo, codigosComponentesBusca.Distinct().ToArray(), bimestre, usuarioLogado.EhSomenteProfessorCj()));
                 listaPeriodos = periodoEscolar.Any() ? SepararPeriodosAulas(periodoEscolar.OrderBy(x => x.DataAula), exibirDataFutura) : listaPeriodos;
             }
                 

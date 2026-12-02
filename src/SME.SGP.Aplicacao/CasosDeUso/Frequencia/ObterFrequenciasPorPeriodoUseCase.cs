@@ -30,7 +30,16 @@ namespace SME.SGP.Aplicacao
                 componenteCurricular.CodigoComponenteCurricular.ToString();
 
             var codigosComponentesBusca = new List<string>() { componenteCurricular.Regencia && componenteCurricular.CdComponenteCurricularPai.HasValue && componenteCurricular.CdComponenteCurricularPai.Value > 0 ? componenteCurricular.CdComponenteCurricularPai.ToString() : param.DisciplinaId };
-          
+
+            if (componenteCurricularId.EhIdComponenteCurricularTerritorioSaberAgrupado())
+            {
+                var componentesCorrelacionados = await mediator.Send(new ObterComponentesTerritorioAgrupamentoCorrelacionadosQuery(new long[] { componenteCurricularId }));
+                if (componentesCorrelacionados.NaoEhNulo() && componentesCorrelacionados.Any())
+                    codigosComponentesBusca.AddRange(componentesCorrelacionados.Select(c => c.Codigo.ToString()));
+            }
+
+            codigosComponentesBusca = codigosComponentesBusca.Distinct().ToList();
+
             var aulas = await ObterAulas(param.DataInicio, param.DataFim, param.TurmaId, codigosComponentesBusca.ToArray(), usuarioLogado.EhSomenteProfessorCj());
 
             var tipoCalendarioId = await mediator.Send(new ObterTipoCalendarioIdPorTurmaQuery(turma));
