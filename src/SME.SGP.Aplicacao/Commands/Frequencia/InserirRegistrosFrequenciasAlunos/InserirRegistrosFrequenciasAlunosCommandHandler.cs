@@ -150,6 +150,9 @@ namespace SME.SGP.Aplicacao
 
             foreach (var frequencia in request.Frequencias)
             {
+                if (string.IsNullOrEmpty(frequencia.TipoFrequenciaPreDefinido))
+                    continue;
+
                 var frequenciaDefinida = listaDeFrequenciaDefinidaCadastrada.OrderByDescending(y => y.Id).FirstOrDefault(fr => fr.CodigoAluno == frequencia.CodigoAluno);
                 var tipoFrequencia = ObtenhaValorPreDefinido(frequencia.TipoFrequenciaPreDefinido);
 

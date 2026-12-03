@@ -140,12 +140,50 @@ namespace SME.SGP.TesteIntegracao.Listao
             primeiroRegistroDataTurma.ComponenteCurricularSugerido.ShouldNotBeNullOrEmpty();
         }
 
-        private async Task DefinirFrequenciaPreDefinidaAluno(TipoFrequencia tipoFrequencia)
+        [Fact(DisplayName = "Frequência Listão - Salvar no listão não deve alterar a frequência pré-definida do aluno")]
+        public async Task Nao_deve_alterar_frequencia_pre_definida_ao_salvar_listao()
         {
-            var frequenciaPreDefinida = ObterTodos<FrequenciaPreDefinida>()
+            var filtroListao = new FiltroListao
+            {
+                Bimestre = BIMESTRE_3,
+                Modalidade = Modalidade.Fundamental,
+                Perfil = ObterPerfilProfessor(),
+                AnoTurma = ANO_8,
+                TipoCalendario = ModalidadeTipoCalendario.FundamentalMedio,
+                TipoTurma = TipoTurma.Regular,
+                TurmaHistorica = false,
+                ComponenteCurricularId = COMPONENTE_CURRICULAR_PORTUGUES_ID_138,
+                CriarAula = false
+            };
+
+            await CriarDadosBasicos(filtroListao);
+            await DefinirFrequenciaPreDefinidaAluno(TipoFrequencia.R);
+
+            await CriarAula(DATA_25_07_INICIO_BIMESTRE_3, RecorrenciaAula.AulaUnica, TipoAula.Normal, USUARIO_PROFESSOR_LOGIN_2222222,
+                TURMA_CODIGO_1, UE_CODIGO_1, filtroListao.ComponenteCurricularId.ToString(), TIPO_CALENDARIO_1);
+
+            var quantidadePreDefinidasAntes = ObterTodos<FrequenciaPreDefinida>().Count;
+
+            await SalvarFrequenciaAula(TipoFrequencia.F);
+
+            var registroFrequenciaAluno = ObterTodos<RegistroFrequenciaAluno>()
+                .Single(registro => registro.CodigoAluno == CODIGO_ALUNO_1 && registro.AulaId == AULA_ID_1);
+            registroFrequenciaAluno.Valor.ShouldBe((int)TipoFrequencia.F);
+
+            var frequenciasPreDefinidas = ObterTodos<FrequenciaPreDefinida>();
+            frequenciasPreDefinidas.Count.ShouldBe(quantidadePreDefinidasAntes);
+            ObterFrequenciaPreDefinidaAluno().TipoFrequencia.ShouldBe(TipoFrequencia.R);
+        }
+
+        private FrequenciaPreDefinida ObterFrequenciaPreDefinidaAluno()
+            => ObterTodos<FrequenciaPreDefinida>()
                 .First(frequencia => frequencia.CodigoAluno == CODIGO_ALUNO_1
                                      && frequencia.TurmaId == TURMA_ID_1
                                      && frequencia.ComponenteCurricularId == COMPONENTE_CURRICULAR_PORTUGUES_ID_138);
+
+        private async Task DefinirFrequenciaPreDefinidaAluno(TipoFrequencia tipoFrequencia)
+        {
+            var frequenciaPreDefinida = ObterFrequenciaPreDefinidaAluno();
 
             frequenciaPreDefinida.TipoFrequencia = tipoFrequencia;
             await AtualizarNaBase(frequenciaPreDefinida);
