@@ -29,7 +29,7 @@ namespace SME.SGP.Infra
 
                 var frequenciaId = registrosFrequenciaAlunos.FirstOrDefault(a => a.AulaId == aula.Id)?.RegistroFrequenciaId;
                 bool ehReposicao = TipoAula.Reposicao == aula.TipoAula;
-                Aulas.Add(new AulaFrequenciaDto(aula.Id, aula.DataAula, aula.Quantidade, ehReposicao, frequenciaId, aula.AulaCJ, podeEditar));
+                Aulas.Add(new AulaFrequenciaDto(aula.Id, aula.DataAula, aula.Quantidade, ehReposicao, frequenciaId, aula.AulaCJ, podeEditar, aula.ProfessorRf));
             }
         }
 
