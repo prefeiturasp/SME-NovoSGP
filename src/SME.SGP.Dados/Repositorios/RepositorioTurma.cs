@@ -64,6 +64,8 @@ namespace SME.SGP.Dados.Repositorios
 
                 var novos = iteracao
                     .Where(x => !x.Extinta && !idsArmazenados.Contains(x.CodigoTurma))
+                    .GroupBy(x => x.CodigoTurma)
+                    .Select(g => g.First())
                     .ToList();
 
                 foreach (var item in novos)
@@ -71,7 +73,8 @@ namespace SME.SGP.Dados.Repositorios
                     item.DataAtualizacao = DateTime.Today;
                     item.Ue = ues.First(x => x.CodigoUe == item.Ue.CodigoUe);
                     item.UeId = item.Ue.Id;
-                    item.Id = await contexto.Conexao.InsertMappedAsync(item);
+                    item.Id = await contexto.Conexao.ExecuteScalarAsync<long?>(QueryInserirTurmaSincronizacao, item)
+                              ?? await contexto.Conexao.ExecuteScalarAsync<long>(QueryObterIdTurmaPorCodigo, new { item.CodigoTurma });
                     resultado.Add(item);
                 }
 
@@ -252,10 +255,16 @@ namespace SME.SGP.Dados.Repositorios
 
         public async Task<bool> SalvarAsync(TurmaParaSyncInstitucionalDto turma, long ueId)
         {
+            var turmaExiste = await contexto.Conexao.ExecuteScalarAsync<bool>(QueryExisteTurmaPorCodigo, new { codigoTurma = turma.Codigo.ToString() });
+
+            if (turmaExiste)
+                return false;
+
             var query = @"INSERT INTO public.turma
                                 (turma_id, ue_id, nome, ano, ano_letivo, modalidade_codigo, semestre, qt_duracao_aula, tipo_turno, data_atualizacao, historica, dt_fim_eol, ensino_especial, etapa_eja, data_inicio, serie_ensino, tipo_turma, nome_filtro)
                             values
-                                (@Codigo, @ueId, @NomeTurma, @Ano, @AnoLetivo, @CodigoModalidade, @Semestre, @DuracaoTurno, @TipoTurno, @DataAtualizacao, @historica, @DataFim, @EnsinoEspecial, @EtapaEJA, @DataInicioTurma, @SerieEnsino, @TipoTurma, @NomeFiltro);";
+                                (@Codigo, @ueId, @NomeTurma, @Ano, @AnoLetivo, @CodigoModalidade, @Semestre, @DuracaoTurno, @TipoTurno, @DataAtualizacao, @historica, @DataFim, @EnsinoEspecial, @EtapaEJA, @DataInicioTurma, @SerieEnsino, @TipoTurma, @NomeFiltro)
+                            ON CONFLICT DO NOTHING;";
 
             var parametros = new
             {
@@ -380,6 +389,25 @@ namespace SME.SGP.Dados.Repositorios
                     from
                         public.turma
                     where turma_id in (#ids);";
+
+        private const string QueryInserirTurmaSincronizacao = @"
+                    insert into public.turma
+                        (ano, ano_letivo, turma_id, tipo_turma, data_atualizacao, modalidade_codigo, nome, qt_duracao_aula, semestre,
+                         tipo_turno, serie_ensino, ue_id, nome_filtro, historica, ensino_especial, data_inicio, dt_fim_eol, etapa_eja)
+                    values
+                        (@Ano, @AnoLetivo, @CodigoTurma, @TipoTurma, @DataAtualizacao, @ModalidadeCodigo, @Nome, @QuantidadeDuracaoAula, @Semestre,
+                         @TipoTurno, @SerieEnsino, @UeId, @NomeFiltro, @Historica, @EnsinoEspecial, @DataInicio, @DataFim, @EtapaEJA)
+                    on conflict do nothing
+                    returning id;";
+
+        private const string QueryExisteTurmaPorCodigo = @"select exists(select 1 from public.turma where turma_id = @codigoTurma);";
+
+        private const string QueryObterIdTurmaPorCodigo = @"
+                    select id
+                    from public.turma
+                    where turma_id = @CodigoTurma
+                    order by id
+                    limit 1;";
 
         private const string Update = @"
                     update
