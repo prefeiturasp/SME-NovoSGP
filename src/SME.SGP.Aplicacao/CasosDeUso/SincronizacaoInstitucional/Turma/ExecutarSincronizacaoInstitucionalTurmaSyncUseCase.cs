@@ -46,7 +46,7 @@ namespace SME.SGP.Aplicacao
             if (codigosTurma == null)
                 codigosTurma = new List<long>();
 
-            foreach (var codigoTurma in codigosTurma)
+            foreach (var codigoTurma in codigosTurma.Distinct())
             {
                 try
                 {
