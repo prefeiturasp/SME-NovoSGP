@@ -53,7 +53,7 @@ namespace SME.SGP.Aplicacao
             IEnumerable<Aula> aulasParaVisualizar;
             var componentesCurricularesEolProfessor = new List<ComponenteCurricularEol>();
 
-            if (verificaCJPodeEditar)
+            if (usuarioLogado.EhProfessorCjInfantil() && verificaCJPodeEditar)
                 aulasParaVisualizar = aulas;
             else
             {
