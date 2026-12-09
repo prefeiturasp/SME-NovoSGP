@@ -90,7 +90,7 @@ namespace SME.SGP.Aplicacao
             var aulasPermitidas = new List<long>();
             bool verificaCJPodeEditar = await VerificaCJPodeEditarRegistroTitular(turma.AnoLetivo);
 
-            if (verificaCJPodeEditar)
+            if (usuarioLogado.EhProfessorCjInfantil() && verificaCJPodeEditar)
             {
                 aulasPermitidas = aulas.Where(a => codigosComponentesUsuario.Contains(a.DisciplinaId))
                                        .Select(a => a.Id).ToList();
