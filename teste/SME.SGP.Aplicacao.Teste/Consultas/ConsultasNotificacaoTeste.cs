@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Moq;
 using SME.SGP.Dominio;
 using SME.SGP.Dominio.Interfaces;
+using SME.SGP.Infra;
 using SME.SGP.Infra.Contexto;
 using System;
 using System.Collections.Generic;
@@ -72,6 +73,32 @@ namespace SME.SGP.Aplicacao.Teste.Consultas
             mediator.Verify(r => r.Send(It.IsAny<ObterNotificacaoQuantNaoLidasPorAnoLetivoRfAnoLetivoQuery>(), It.IsAny<CancellationToken>()));
             Assert.True(notificacoes.Notificacoes.Any());
             Assert.True(notificacoes.QuantidadeNaoLidas == 1);
+        }
+
+        [Fact(DisplayName = "Listagem não deve permitir marcar como lida notificação de ação")]
+        public async Task ListarNaoDevePermitirMarcarComoLidaNotificacaoDeAcao()
+        {
+            mediator.Setup(a => a.Send(It.IsAny<ObterNotificacoesQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PaginacaoResultadoDto<Notificacao>()
+                {
+                    TotalRegistros = 4,
+                    TotalPaginas = 1,
+                    Items = new List<Notificacao>()
+                    {
+                        new Notificacao { Id = 1, Tipo = NotificacaoTipo.AEE, Categoria = NotificacaoCategoria.Workflow_Aprovacao, Status = NotificacaoStatus.Pendente },
+                        new Notificacao { Id = 2, Tipo = NotificacaoTipo.AEE, Categoria = NotificacaoCategoria.Alerta, Status = NotificacaoStatus.Pendente },
+                        new Notificacao { Id = 3, Tipo = NotificacaoTipo.AEE, Categoria = NotificacaoCategoria.Aviso, Status = NotificacaoStatus.Pendente },
+                        new Notificacao { Id = 4, Tipo = NotificacaoTipo.AEE, Categoria = NotificacaoCategoria.Aviso, Status = NotificacaoStatus.Lida },
+                    }
+                });
+
+            var retorno = await consultasNotificacao.Listar(new NotificacaoFiltroDto());
+            var itens = retorno.Items.ToDictionary(i => i.Id);
+
+            Assert.False(itens[1].PodeMarcarComoLida);
+            Assert.True(itens[2].PodeMarcarComoLida);
+            Assert.True(itens[3].PodeMarcarComoLida);
+            Assert.False(itens[4].PodeMarcarComoLida);
         }
 
         [Fact(DisplayName = "ObterQuantidadeNaoLidasPorAnoERF")]
