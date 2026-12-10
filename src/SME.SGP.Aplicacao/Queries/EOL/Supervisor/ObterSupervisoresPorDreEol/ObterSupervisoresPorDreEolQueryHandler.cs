@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Newtonsoft.Json;
 using SME.SGP.Dominio;
 using SME.SGP.Infra;
@@ -30,7 +30,8 @@ namespace SME.SGP.Aplicacao
                 return JsonConvert.DeserializeObject<IEnumerable<SupervisoresRetornoDto>>(json);
             }
 
-            string erro = $"Não foi possível consultar os supervisores no EOL - HttpCode {(int)resposta.StatusCode} - Dre:{request.DreCodigo} - erro : {resposta.Content.ReadAsStringAsync()}";
+            var conteudoErro = await resposta.Content.ReadAsStringAsync(cancellationToken);
+            string erro = $"Não foi possível consultar os supervisores no EOL - HttpCode {(int)resposta.StatusCode} - Dre:{request.DreCodigo} - erro : {conteudoErro}";
             throw new NegocioException(erro);
         }
     }
