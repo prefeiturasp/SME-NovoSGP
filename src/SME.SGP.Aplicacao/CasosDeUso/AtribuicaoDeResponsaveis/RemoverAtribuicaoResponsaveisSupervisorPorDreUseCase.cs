@@ -70,10 +70,10 @@ namespace SME.SGP.Aplicacao
             return responsaveisSGP.Where(r => !idsResponsaveisDesconsiderar.Contains(r.AtribuicaoSupervisorId));
         }
 
-        private async Task<bool> RemoverSupervisorSemAtribuicao(IEnumerable<SupervisorEscolasDreDto> responsaveisSGP, IEnumerable<SupervisoresRetornoDto> responsaveisEOL)
+        private async Task RemoverSupervisorSemAtribuicao(IEnumerable<SupervisorEscolasDreDto> responsaveisSGP, IEnumerable<SupervisoresRetornoDto> responsaveisEOL)
         {
             if (responsaveisEOL == null || !responsaveisEOL.Any())
-                throw new Exception("A consulta de responsáveis Supervisor Escolar no EOL retornou vazia.");
+                throw new NegocioException("A consulta de responsáveis Supervisor Escolar no EOL retornou vazia.");
 
             var rfsResponsaveisAtivos = responsaveisEOL.Select(e => e.CodigoRf).ToHashSet();
 
@@ -82,8 +82,6 @@ namespace SME.SGP.Aplicacao
 
             foreach (var supervisor in responsavelSupervisor)
                 await RemoverAtribuicaoSupervisor(supervisor);
-
-            return true;
         }
 
         private async Task RemoverAtribuicaoSupervisor(SupervisorEscolasDreDto supervisor)
