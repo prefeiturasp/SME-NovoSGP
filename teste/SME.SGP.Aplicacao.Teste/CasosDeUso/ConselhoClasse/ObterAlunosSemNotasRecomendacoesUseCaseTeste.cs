@@ -616,7 +616,7 @@ namespace SME.SGP.Aplicacao.Teste.CasosDeUso.ConselhoClasse
                                                                                   !y.ConsideraSomenteAtivos), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        [Fact(DisplayName = "ObterAlunosSemNotasRecomendacoesUseCase - Deve respeitar o período escolar mesmo quando o fechamento termina após o bimestre")]
+        [Fact(DisplayName = "ObterAlunosSemNotasRecomendacoesUseCase - Deve usar o fim do período escolar quando o fechamento termina após o bimestre, e o início do fechamento quando este começa depois do bimestre")]
         public async Task DeveRespeitarPeriodoEscolarQuandoFechamentoTerminaAposBimestre()
         {
             var anoAtual = DateTimeExtension.HorarioBrasilia().Year;
@@ -640,7 +640,7 @@ namespace SME.SGP.Aplicacao.Teste.CasosDeUso.ConselhoClasse
             mediator.Setup(x => x.Send(It.Is<ObterPeriodoFechamentoPorCalendarioIdEBimestreQuery>(y => y.TipoCandarioId == 1 && y.Bimestre == 1), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new PeriodoFechamentoBimestre() { InicioDoFechamento = periodoFechamentoInicio, FinalDoFechamento = periodoFechamentoFim });
 
-            mediator.Setup(x => x.Send(It.Is<ObterAlunosDentroPeriodoQuery>(y => y.CodigoTurma == "1" && y.Periodo.dataInicio == periodoInicio && y.Periodo.dataFim == periodoFim), It.IsAny<CancellationToken>()))
+            mediator.Setup(x => x.Send(It.Is<ObterAlunosDentroPeriodoQuery>(y => y.CodigoTurma == "1" && y.Periodo.dataInicio == periodoFechamentoInicio && y.Periodo.dataFim == periodoFim), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<AlunoPorTurmaResposta>() { new() { CodigoAluno = "1" }, new() { CodigoAluno = "2" } });
 
             mediator.Setup(x => x.Send(It.IsAny<ObterTurmasComplementaresPorAlunoQuery>(), It.IsAny<CancellationToken>()))
@@ -675,7 +675,7 @@ namespace SME.SGP.Aplicacao.Teste.CasosDeUso.ConselhoClasse
             Assert.NotNull(resultado);
 
             mediator.Verify(x => x.Send(It.Is<ObterAlunosDentroPeriodoQuery>(y => y.CodigoTurma == "1" &&
-                                                                                  y.Periodo.dataInicio == periodoInicio &&
+                                                                                  y.Periodo.dataInicio == periodoFechamentoInicio &&
                                                                                   y.Periodo.dataFim == periodoFim &&
                                                                                   !y.ConsideraSomenteAtivos), It.IsAny<CancellationToken>()), Times.Once);
 
