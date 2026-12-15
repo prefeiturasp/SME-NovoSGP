@@ -23,7 +23,7 @@ namespace SME.SGP.TesteIntegracao.PlanoAEE.ServicosFake
                     NomeAluno = $"Nome do Aluno {ALUNO_1} ",
                     NomeSocialAluno = $"Nome Social do Aluno {ALUNO_1}",
                     CodigoSituacaoMatricula = (int)SituacaoMatriculaAluno.Transferido,
-                    DataSituacao = DateTimeExtension.HorarioBrasilia(),
+                    DataSituacao = DateTimeExtension.HorarioBrasilia().AddDays(-1),
                     NumeroAlunoChamada = 1,
                     CodigoTurma = 1,
                     AnoLetivo= DateTimeExtension.HorarioBrasilia().Year,
