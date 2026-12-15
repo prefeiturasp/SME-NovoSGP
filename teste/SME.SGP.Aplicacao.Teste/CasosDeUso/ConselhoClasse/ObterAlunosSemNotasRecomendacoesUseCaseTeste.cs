@@ -679,7 +679,7 @@ namespace SME.SGP.Aplicacao.Teste.CasosDeUso.ConselhoClasse
                                                                                   y.Periodo.dataFim == periodoFim &&
                                                                                   !y.ConsideraSomenteAtivos), It.IsAny<CancellationToken>()), Times.Once);
 
-            mediator.Verify(x => x.Send(It.IsAny<ObterPeriodoFechamentoPorCalendarioIdEBimestreQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+            mediator.Verify(x => x.Send(It.IsAny<ObterPeriodoFechamentoPorCalendarioIdEBimestreQuery>(), It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }
