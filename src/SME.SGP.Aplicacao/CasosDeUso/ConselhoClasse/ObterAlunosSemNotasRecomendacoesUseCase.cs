@@ -43,8 +43,18 @@ namespace SME.SGP.Aplicacao
             var tipoCalendarioTurma = await mediator
                 .Send(new ObterTipoCalendarioIdPorTurmaQuery(turmaRegular));
 
+            var periodoFechamentoBimestre = await mediator.Send(new ObterPeriodoFechamentoPorCalendarioIdEBimestreQuery(tipoCalendarioTurma, turmaRegular.EhTurmaInfantil, param.Bimestre == 0 ? BIMESTRE_4 : param.Bimestre));
+
+            var inicioJanelaValidacao = periodoFechamentoBimestre?.InicioDoFechamento > periodoEscolar.PeriodoInicio
+                ? periodoFechamentoBimestre.InicioDoFechamento
+                : periodoEscolar.PeriodoInicio;
+
+            var fimJanelaValidacao = periodoFechamentoBimestre?.FinalDoFechamento < periodoEscolar.PeriodoFim
+                ? periodoFechamentoBimestre.FinalDoFechamento
+                : periodoEscolar.PeriodoFim;
+
             var alunosDaTurma = (await mediator
-                .Send(new ObterAlunosDentroPeriodoQuery(turmaRegular.CodigoTurma, (periodoEscolar.PeriodoInicio, periodoEscolar.PeriodoFim))))?.DistinctBy(x => x.NomeAluno);
+                .Send(new ObterAlunosDentroPeriodoQuery(turmaRegular.CodigoTurma, (inicioJanelaValidacao, fimJanelaValidacao))))?.DistinctBy(x => x.NomeAluno);
 
             var turmaComplementares = await mediator
                 .Send(new ObterTurmasComplementaresPorAlunoQuery(alunosDaTurma.Select(x => x.CodigoAluno).ToArray()));
@@ -117,7 +127,7 @@ namespace SME.SGP.Aplicacao
             var obterConselhoClasseAlunoNota = await mediator
                 .Send(new ObterConselhoClasseAlunoNotaQuery(turmasDosAlunos, param.Bimestre));
 
-            await MapearRetorno(retorno, obterRecomendacoes, obterConselhoClasseAlunoNota, alunosDaTurma, periodoEscolar, componentesCurricularesPorTurma);
+            await MapearRetorno(retorno, obterRecomendacoes, obterConselhoClasseAlunoNota, alunosDaTurma, inicioJanelaValidacao, fimJanelaValidacao, componentesCurricularesPorTurma);
 
             return retorno
                 .Where(w => w.Inconsistencias.Any())
@@ -135,7 +145,7 @@ namespace SME.SGP.Aplicacao
         }
 
         private async Task MapearRetorno(List<InconsistenciasAlunoFamiliaDto> retorno, IEnumerable<AlunoTemRecomandacaoDto> obterRecomendacoes, IEnumerable<ConselhoClasseAlunoNotaDto> obterConselhoClasseAlunoNota, IEnumerable<AlunoPorTurmaResposta> alunoPorTurmaRespostas,
-            PeriodoEscolar periodoEscolar, IEnumerable<DisciplinaDto> componentesCurricularesPorTurma)
+            DateTime periodoInicio, DateTime periodoFim, IEnumerable<DisciplinaDto> componentesCurricularesPorTurma)
         {
             foreach (var aluno in alunoPorTurmaRespostas)
             {
@@ -149,7 +159,7 @@ namespace SME.SGP.Aplicacao
                 var componentesComNotasDoAluno = obterConselhoClasseAlunoNota.Where(x => x.AlunoCodigo.Equals(aluno.CodigoAluno) && !string.IsNullOrEmpty(x.Nota)).Select(s => s.ComponenteCurricularId);
 
                 var turmas = componentesCurricularesPorTurma.Where(w => !string.IsNullOrEmpty(w.TurmaCodigo)).Select(x => x.TurmaCodigo).Distinct().ToArray();
-                var turmasComMatriculaValida = await mediator.Send(new ObterTurmasComMatriculaValidasParaValidarConselhoQuery(aluno.CodigoAluno, turmas, periodoEscolar.PeriodoInicio, periodoEscolar.PeriodoFim));
+                var turmasComMatriculaValida = await mediator.Send(new ObterTurmasComMatriculaValidasParaValidarConselhoQuery(aluno.CodigoAluno, turmas, periodoInicio, periodoFim));
 
                 var componentesSemNota = componentesCurricularesPorTurma.Where(x => turmasComMatriculaValida.Contains(x.TurmaCodigo)
                                                                                     && !componentesComNotasDoAluno.Contains(x.CodigoComponenteCurricular)).Select(s => s.Nome).Distinct();
