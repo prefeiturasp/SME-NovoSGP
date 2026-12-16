@@ -20,5 +20,9 @@
         public bool Inativo { get; set; }
         public long? ComponenteCurricularId { get; set; }
         public bool EhParecer { get; set; }
+        public bool NotaInformada { get; set; }
+        public double? Nota { get; set; }
+        public long? ConceitoId { get; set; }
+        public bool ConselhoClasse { get; set; }
     }
 }

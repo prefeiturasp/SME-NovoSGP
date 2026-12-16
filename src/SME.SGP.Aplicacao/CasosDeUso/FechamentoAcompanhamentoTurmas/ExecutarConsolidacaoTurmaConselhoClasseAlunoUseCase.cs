@@ -144,7 +144,7 @@ namespace SME.SGP.Aplicacao
                         if (!componenteCurricular.LancaNota)
                             continue;
 
-                        var notaConceitoCache = await ObterNotaConceitoCache(turmasIds.ToArray(), long.Parse(componenteCurricular.Codigo), filtro.Bimestre ?? 0, filtro.AlunoCodigo, converterNotaEmConceitoTurmaEdFisicaEJA);
+                        var notaConceitoCache = await ObterNotaConceitoCache(turmasIds.ToArray(), long.Parse(componenteCurricular.Codigo), filtro.Bimestre ?? 0, filtro.AlunoCodigo, filtro, converterNotaEmConceitoTurmaEdFisicaEJA);
                         await SalvarConsolidacaoConselhoClasseNota(turma, long.Parse(componenteCurricular.Codigo),
                                                                     consolidadoTurmaAlunoId, conselhoClasseNotas, fechamentoNotas,
                                                                     filtro, notaConceitoCache);
@@ -169,7 +169,7 @@ namespace SME.SGP.Aplicacao
             return possuiIdComponente && !componentes.Any(cc => cc.Codigo.Equals(filtro.ComponenteCurricularId.ToString()));
         }
 
-        private async Task<(double? Nota, long? ConceitoId, bool EhNotaConceitoConselhoCache)> ObterNotaConceitoCache(long[] turmasId, long componenteCurricularId, int bimestre, string alunoCodigo, bool converterNotaEmConceitoTurmaEdFisicaEJA = false)
+        private async Task<(double? Nota, long? ConceitoId, bool EhNotaConceitoConselhoCache)> ObterNotaConceitoCache(long[] turmasId, long componenteCurricularId, int bimestre, string alunoCodigo, MensagemConsolidacaoConselhoClasseAlunoDto filtro, bool converterNotaEmConceitoTurmaEdFisicaEJA = false)
         {
             var retorno = new List<ConsolidadoConselhoClasseAlunoNotaCacheDto>();
             foreach (var turma in turmasId)
@@ -178,6 +178,9 @@ namespace SME.SGP.Aplicacao
                 if (retornoCacheMapeado.NaoEhNulo())
                     retorno.Add(retornoCacheMapeado);
             }
+
+            if (MensagemPossuiNotaDoComponente(filtro, componenteCurricularId))
+                retorno.Add(MapearNotaDaMensagem(filtro));
 
             var notaConselhoClasse = retorno.FirstOrDefault(x => x.NotaConselhoClasse.HasValue || x.ConceitoIdConselhoClasse.HasValue);
             if (notaConselhoClasse.NaoEhNulo())
@@ -198,6 +201,17 @@ namespace SME.SGP.Aplicacao
 
             return (null, null, false);
         }
+
+        private static bool MensagemPossuiNotaDoComponente(MensagemConsolidacaoConselhoClasseAlunoDto filtro, long componenteCurricularId)
+            => filtro.NotaInformada && filtro.ComponenteCurricularId == componenteCurricularId;
+
+        private static bool MensagemRemoveNotaDoComponente(MensagemConsolidacaoConselhoClasseAlunoDto filtro, long componenteCurricularId)
+            => MensagemPossuiNotaDoComponente(filtro, componenteCurricularId) && !filtro.Nota.HasValue && !filtro.ConceitoId.HasValue;
+
+        private static ConsolidadoConselhoClasseAlunoNotaCacheDto MapearNotaDaMensagem(MensagemConsolidacaoConselhoClasseAlunoDto filtro)
+            => filtro.ConselhoClasse
+                ? new ConsolidadoConselhoClasseAlunoNotaCacheDto { NotaConselhoClasse = filtro.Nota, ConceitoIdConselhoClasse = filtro.ConceitoId }
+                : new ConsolidadoConselhoClasseAlunoNotaCacheDto { NotaFechamento = filtro.Nota, ConceitoIdFechamento = filtro.ConceitoId };
 
         private void TratarConversaoNotaEdFisicaEJA(IEnumerable<FechamentoNotaAlunoAprovacaoDto> fechamentoNotas)
         {
@@ -306,7 +320,8 @@ namespace SME.SGP.Aplicacao
                                 && c.ComponenteCurricularCodigo == componenteCurricularId
                                 && (((filtro.Bimestre ?? 0) != 0 && c.Bimestre == filtro.Bimestre.Value) || ((filtro.Bimestre ?? 0) == 0 && !c.Bimestre.HasValue)));
             }
-            var contemNotaConselhoClasse = conselhoClasseNotasAluno.NaoEhNulo() && conselhoClasseNotasAluno.Any();
+            var notaRemovida = MensagemRemoveNotaDoComponente(filtro, componenteCurricularId);
+            var contemNotaConselhoClasse = conselhoClasseNotasAluno.NaoEhNulo() && conselhoClasseNotasAluno.Any() && !(notaRemovida && filtro.ConselhoClasse);
 
             fechamentoNotasDiciplina = fechamentoNotas.Where(t => t.ComponenteCurricularId == componenteCurricularId
                                                                 && (((filtro.Bimestre ?? 0) != 0 && t.Bimestre == filtro.Bimestre.Value) || ((filtro.Bimestre ?? 0) == 0 && !t.Bimestre.HasValue)));
@@ -320,7 +335,7 @@ namespace SME.SGP.Aplicacao
             if (nota.EhNulo() && conceito.EhNulo())
             {
                 contemNotaConselhoClasse = false;
-                var notaFechamento = fechamentoNotasDiciplina.FirstOrDefault();
+                var notaFechamento = notaRemovida && !filtro.ConselhoClasse ? null : fechamentoNotasDiciplina.FirstOrDefault();
                 nota = notaFechamento?.Nota;
                 conceito = notaFechamento?.ConceitoId;
             }
