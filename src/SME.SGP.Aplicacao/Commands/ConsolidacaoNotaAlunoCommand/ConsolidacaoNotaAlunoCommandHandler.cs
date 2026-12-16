@@ -24,11 +24,19 @@ namespace SME.SGP.Aplicacao
                                                                                              request.Nota, request.ConceitoId,
                                                                                              request.ConselhoClasse ? TipoAlteracao.ConselhoClasseNota : TipoAlteracao.FechamentoNota));
 
-                var mensagemConsolidacaoConselhoClasseAluno = new MensagemConsolidacaoConselhoClasseAlunoDto(request.AlunoCodigo,
-                                                                                                             request.TurmaId,
-                                                                                                             request.Bimestre,
-                                                                                                             request.Inativo,
-                                                                                                             request.ComponenteCurricularId);
+                var mensagemConsolidacaoConselhoClasseAluno =
+                    new MensagemConsolidacaoConselhoClasseAlunoDto(
+                        request.AlunoCodigo,
+                        request.TurmaId,
+                        request.Bimestre,
+                        request.Inativo,
+                        request.ComponenteCurricularId)
+                    {
+                        NotaInformada = true,
+                        Nota = request.Nota,
+                        ConceitoId = request.ConceitoId,
+                        ConselhoClasse = request.ConselhoClasse
+                    };
 
                 await mediator.Send(new PublicarFilaSgpCommand(RotasRabbitSgpFechamento.ConsolidarTurmaConselhoClasseAlunoTratar, mensagemConsolidacaoConselhoClasseAluno, Guid.NewGuid(), null));
                 return true;
