@@ -250,13 +250,8 @@ namespace SME.SGP.Dominio.Servicos
                 throw new NegocioException(MensagemNegocioComuns.Voce_nao_pode_fazer_alteracoes_ou_inclusoes_nesta_turma_componente_e_data);
         }
 
-        private async Task ConsolidacaoNotasAlunos(List<ConsolidacaoNotaAlunoDto> consolidacaoNotasAlunos, Turma turma, string alunoCodigo, FechamentoNota fechamentoNota)
+        private static void ConsolidacaoNotasAlunos(List<ConsolidacaoNotaAlunoDto> consolidacaoNotasAlunos, Turma turma, string alunoCodigo, FechamentoNota fechamentoNota)
         {
-            var aluno = await mediator.Send(new ObterAlunoPorTurmaAlunoCodigoQuery(turma.CodigoTurma, alunoCodigo, consideraInativos: true));
-
-            if (aluno.EhNulo())
-                throw new NegocioException($"Não foram encontrados alunos para a turma {turma.CodigoTurma} no Eol");
-
             consolidacaoNotasAlunos.Add(new ConsolidacaoNotaAlunoDto()
             {
                 AlunoCodigo = alunoCodigo,
@@ -264,8 +259,7 @@ namespace SME.SGP.Dominio.Servicos
                 AnoLetivo = turma.AnoLetivo,
                 Nota = fechamentoNota.Nota,
                 ConceitoId = fechamentoNota.ConceitoId,
-                ComponenteCurricularId = fechamentoNota.DisciplinaId,
-                Inativo = aluno.Inativo
+                ComponenteCurricularId = fechamentoNota.DisciplinaId
             });
         }
 

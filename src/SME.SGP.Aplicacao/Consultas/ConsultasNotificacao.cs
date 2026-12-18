@@ -45,7 +45,7 @@ namespace SME.SGP.Aplicacao
                         Tipo = r.Tipo.GetAttribute<DisplayAttribute>().Name,
                         Codigo = r.Codigo,
                         PodeRemover = r.PodeRemover,
-                        PodeMarcarComoLida = r.Status == NotificacaoStatus.Pendente
+                        PodeMarcarComoLida = r.PodeMarcarComoLida
                     }
             };
 
