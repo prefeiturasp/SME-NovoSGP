@@ -1,6 +1,7 @@
 -- hotfix: 163149 Boletins e atas de 2026 com nota em branco, final ausente ou valor diferente do digitado
 -- Alinha o consolidado do conselho de classe (lido por boletim e ata) com a nota vigente de cada estudante:
 -- a do conselho de classe, se houver, senão a do fechamento.
+-- Se houver mais de uma linha de nota para o mesmo componente e bimestre, vale a última gravada.
 -- Não apaga registros e pode ser executado mais de uma vez: só altera o que estiver diferente.
 -- Executar somente depois de publicada a correção de código do mesmo hotfix.
 -- Não entram: estudantes sem registro no consolidado, Ed. Física da EJA e notas cujo tipo (nota/conceito) difere do consolidado.
@@ -53,7 +54,7 @@ BEGIN
               JOIN fechamento_turma_disciplina ftd ON ftd.fechamento_turma_id = f.id AND NOT ftd.excluido
               JOIN fechamento_aluno fa ON fa.fechamento_turma_disciplina_id = ftd.id AND NOT fa.excluido
               JOIN fechamento_nota fn ON fn.fechamento_aluno_id = fa.id AND NOT fn.excluido
-             ORDER BY f.bimestre, fa.aluno_codigo, fn.disciplina_id, fn.id DESC
+             ORDER BY f.bimestre, fa.aluno_codigo, fn.disciplina_id, coalesce(fn.alterado_em, fn.criado_em) DESC, fn.id DESC
         ), notas_conselho AS MATERIALIZED (
             SELECT DISTINCT ON (f.bimestre, cca.aluno_codigo, ccn.componente_curricular_codigo)
                    f.bimestre, cca.aluno_codigo, ccn.componente_curricular_codigo AS componente_id, ccn.nota, ccn.conceito_id
@@ -61,7 +62,7 @@ BEGIN
               JOIN conselho_classe cc ON cc.fechamento_turma_id = f.id AND NOT cc.excluido
               JOIN conselho_classe_aluno cca ON cca.conselho_classe_id = cc.id AND NOT cca.excluido
               JOIN conselho_classe_nota ccn ON ccn.conselho_classe_aluno_id = cca.id AND NOT ccn.excluido
-             ORDER BY f.bimestre, cca.aluno_codigo, ccn.componente_curricular_codigo, ccn.id DESC
+             ORDER BY f.bimestre, cca.aluno_codigo, ccn.componente_curricular_codigo, coalesce(ccn.alterado_em, ccn.criado_em) DESC, ccn.id DESC
         ), conselho_preenchido AS MATERIALIZED (
             SELECT * FROM notas_conselho WHERE nota IS NOT NULL OR conceito_id IS NOT NULL
         ), vigentes AS MATERIALIZED (
