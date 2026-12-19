@@ -1,4 +1,5 @@
 -- hotfix: 163149 Boletins e atas de 2026 com nota em branco, final ausente ou valor diferente do digitado
+-- Parte 1 de 13: DRE IQ (108700). Um script por DRE (V787 a V799), cada um na sua transação, para não passar do limite de conexão.
 -- Alinha o consolidado do conselho de classe (lido por boletim e ata) com a nota vigente de cada estudante:
 -- a do conselho de classe, se houver, senão a do fechamento.
 -- Se houver mais de uma linha de nota para o mesmo componente e bimestre, vale a última gravada.
@@ -9,11 +10,13 @@
 SET LOCAL lock_timeout = '60s';
 SET LOCAL statement_timeout = 0;
 SET LOCAL jit = off;
+SET LOCAL random_page_cost = 1.1; -- com o padrão do servidor (4), cada turma lê a fechamento_nota inteira em vez de usar o índice
 
 DO $$
 DECLARE
     v_turma              record;
     v_lote               record;
+    v_turmas_lidas       int       := 0;
     -- notas a atualizar
     v_upd_id             bigint[]  := '{}';
     v_upd_aluno          bigint[]  := '{}';
@@ -35,6 +38,8 @@ BEGIN
     FOR v_turma IN
         SELECT t.id, t.modalidade_codigo
           FROM turma t
+          JOIN ue ON ue.id = t.ue_id
+          JOIN dre ON dre.id = ue.dre_id AND dre.dre_id = '108700' -- IQ
          WHERE t.ano_letivo = 2026
            AND t.modalidade_codigo IN (3, 5, 6) -- EJA, Fundamental e Médio
            AND t.tipo_turma = 1                 -- Regular
@@ -137,6 +142,12 @@ BEGIN
             v_ins_nota       := v_ins_nota       || v_lote.ins_nota;
             v_ins_conceito   := v_ins_conceito   || v_lote.ins_conceito;
         END IF;
+
+        -- Mantém tráfego na conexão durante a leitura
+        v_turmas_lidas := v_turmas_lidas + 1;
+        IF v_turmas_lidas % 100 = 0 THEN
+            RAISE NOTICE 'DRE IQ: % turmas lidas', v_turmas_lidas;
+        END IF;
     END LOOP;
 
     -- 2) Gravação em bloco: só se o valor ainda for o mesmo que foi lido
@@ -174,5 +185,5 @@ BEGIN
            alterado_rf  = '0'
      WHERE id = ANY (v_alterados);
 
-    RAISE NOTICE 'Consolidado 2026: % notas atualizadas e % incluídas', v_qtd_atualizadas, v_qtd_incluidas;
+    RAISE NOTICE 'Consolidado 2026, DRE IQ: % notas atualizadas e % incluídas', v_qtd_atualizadas, v_qtd_incluidas;
 END $$;
