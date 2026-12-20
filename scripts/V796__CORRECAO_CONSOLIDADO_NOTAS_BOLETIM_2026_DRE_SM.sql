@@ -1,5 +1,6 @@
 -- hotfix: 163149 Boletins e atas de 2026 com nota em branco, final ausente ou valor diferente do digitado
--- Parte 10 de 13: DRE SM (109200). Um script por DRE (V787 a V799), cada um na sua transação, para não passar do limite de conexão.
+-- Script 10 de 44 (V787 a V830): DRE SM (109200), parte 1 de 4.
+-- Dividido em grupos de cerca de 400 turmas, cada um na sua transação, para não passar do limite de conexão.
 -- Alinha o consolidado do conselho de classe (lido por boletim e ata) com a nota vigente de cada estudante:
 -- a do conselho de classe, se houver, senão a do fechamento.
 -- Se houver mais de uma linha de nota para o mesmo componente e bimestre, vale a última gravada.
@@ -41,6 +42,7 @@ BEGIN
           JOIN ue ON ue.id = t.ue_id
           JOIN dre ON dre.id = ue.dre_id AND dre.dre_id = '109200' -- SM
          WHERE t.ano_letivo = 2026
+           AND t.id % 4 = 0 -- parte 1 de 4
            AND t.modalidade_codigo IN (3, 5, 6) -- EJA, Fundamental e Médio
            AND t.tipo_turma = 1                 -- Regular
            AND EXISTS (SELECT 1 FROM fechamento_turma ft WHERE ft.turma_id = t.id AND NOT ft.excluido)
@@ -146,7 +148,7 @@ BEGIN
         -- Mantém tráfego na conexão durante a leitura
         v_turmas_lidas := v_turmas_lidas + 1;
         IF v_turmas_lidas % 100 = 0 THEN
-            RAISE NOTICE 'DRE SM: % turmas lidas', v_turmas_lidas;
+            RAISE NOTICE 'DRE SM 1/4: % turmas lidas', v_turmas_lidas;
         END IF;
     END LOOP;
 
@@ -185,5 +187,5 @@ BEGIN
            alterado_rf  = '0'
      WHERE id = ANY (v_alterados);
 
-    RAISE NOTICE 'Consolidado 2026, DRE SM: % notas atualizadas e % incluídas', v_qtd_atualizadas, v_qtd_incluidas;
+    RAISE NOTICE 'Consolidado 2026, DRE SM 1/4: % notas atualizadas e % incluídas', v_qtd_atualizadas, v_qtd_incluidas;
 END $$;
