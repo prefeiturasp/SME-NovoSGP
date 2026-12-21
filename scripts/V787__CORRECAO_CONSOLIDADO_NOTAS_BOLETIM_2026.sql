@@ -1,6 +1,0 @@
--- hotfix: 163149 Boletins e atas de 2026 com nota em branco, final ausente ou valor diferente do digitado
--- REGISTRO: a correção dos dados (consolidado do conselho de classe de 2026) já foi aplicada em produção, à mão,
--- de 20/12/2026 23:26 a 21/12/2026 00:10, em 44 scripts (por DRE, cerca de 400 turmas cada). A execução pelo Flyway
--- passava do limite de conexão. Conferido em 21/12/2026 00:15: 74.180 notas corrigidas e nenhuma divergência restante.
--- Este script só registra a correção no histórico do Flyway: não lê nem altera dados.
--- Os 44 scripts, o backup e a reversão estão na documentação do hotfix 163149.
