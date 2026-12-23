@@ -1,6 +1,7 @@
 using MediatR;
 using Moq;
 using SME.SGP.Aplicacao;
+using SME.SGP.Dominio.Constantes.MensagensNegocio;
 using SME.SGP.Dominio.Enumerados;
 using SME.SGP.Dominio.Interfaces;
 using SME.SGP.Infra;
@@ -35,6 +36,43 @@ namespace SME.SGP.Dominio.Servicos.Teste
             Assert.Equal(alunos, consolidacoes.Select(c => c.AlunoCodigo));
             Assert.All(consolidacoes, c => Assert.Null(c.Bimestre));
             Assert.All(consolidacoes, c => Assert.Equal(7, c.Nota));
+        }
+
+        [Theory]
+        [InlineData(7.5, 75d)]
+        [InlineData(75d, 85d)]
+        [InlineData(null, 10.5)]
+        public async Task Deve_recusar_nota_digitada_acima_de_10(double? notaGravada, double notaDigitada)
+        {
+            var excecao = await Assert.ThrowsAsync<NegocioException>(() => SalvarNota(notaGravada, notaDigitada));
+
+            Assert.Equal(MensagensNegocioLancamentoNota.NOTA_NUMERICA_DEVE_SER_MENOR_OU_IGUAL_A_10, excecao.Message);
+            Assert.Empty(consolidacoes);
+        }
+
+        [Theory]
+        [InlineData(75d, 7.5)]
+        [InlineData(7.5, 10d)]
+        [InlineData(7.5, null)]
+        public async Task Deve_aceitar_nota_digitada_valida_mesmo_com_nota_gravada_acima_de_10(double? notaGravada, double? notaDigitada)
+        {
+            await SalvarNota(notaGravada, notaDigitada);
+
+            Assert.Equal(notaDigitada, Assert.Single(consolidacoes).Nota);
+        }
+
+        private Task SalvarNota(double? notaGravada, double? notaDigitada)
+        {
+            var aluno = new FechamentoAluno { Id = 1, AlunoCodigo = "1" };
+            if (notaGravada.HasValue)
+                aluno.FechamentoNotas.Add(new FechamentoNota { Id = 1, FechamentoAlunoId = 1, DisciplinaId = COMPONENTE, Nota = notaGravada });
+
+            var fechamento = new FechamentoTurmaDisciplina { DisciplinaId = COMPONENTE, FechamentoTurma = new FechamentoTurma { TurmaId = 101 } };
+            fechamento.FechamentoAlunos.Add(aluno);
+            var notas = new List<FechamentoFinalSalvarItemDto> { new() { AlunoRf = "1", ComponenteCurricularCodigo = COMPONENTE, Nota = notaDigitada } };
+            var turma = new Turma { Id = 101, CodigoTurma = "1", AnoLetivo = DateTime.Today.Year, ModalidadeCodigo = Modalidade.Fundamental, TipoTurma = TipoTurma.EdFisica };
+
+            return CriarServico().SalvarAsync(fechamento, turma, new Usuario { CodigoRf = "1", Nome = "Teste" }, notas, false);
         }
 
         private ServicoFechamentoFinal CriarServico()
