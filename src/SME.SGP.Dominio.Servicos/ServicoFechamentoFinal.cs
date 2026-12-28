@@ -73,8 +73,7 @@ namespace SME.SGP.Dominio.Servicos
             var consolidacaoNotasAlunos = new List<ConsolidacaoNotaAlunoDto>();
             conselhosClasseAlunos = (await mediator.Send(new ObterConselhoClasseAlunosNotaPorFechamentoIdQuery(fechamentoFinal.FechamentoTurmaId))).ToList();
 
-            if (fechamentoFinal.FechamentoAlunos.Any())
-                VerificaSeEhNotaValida(fechamentoFinal.FechamentoAlunos);
+            VerificaSeEhNotaValida(notasDto);
 
             unitOfWork.IniciarTransacao();
             try
@@ -196,9 +195,9 @@ namespace SME.SGP.Dominio.Servicos
                 throw;
             }
         }
-        private void VerificaSeEhNotaValida(IEnumerable<FechamentoAluno> fechamentoAlunos)
+        private static void VerificaSeEhNotaValida(IEnumerable<FechamentoFinalSalvarItemDto> notasDto)
         {
-            if (fechamentoAlunos.Any(f => f.FechamentoNotas.Any(f => f.Nota.NaoEhNulo() && f.Nota > 10)))
+            if (notasDto.Any(n => n.Nota > 10))
                 throw new NegocioException(MensagensNegocioLancamentoNota.NOTA_NUMERICA_DEVE_SER_MENOR_OU_IGUAL_A_10);
         }
 
