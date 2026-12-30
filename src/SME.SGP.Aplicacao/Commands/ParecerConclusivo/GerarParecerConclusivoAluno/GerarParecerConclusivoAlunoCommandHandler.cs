@@ -36,39 +36,62 @@ namespace SME.SGP.Aplicacao
                 await mediator.Send(new ObterParecerConclusivoAlunoQuery(conselhoClasseAluno.AlunoCodigo,
                     turma.CodigoTurma, pareceresDaTurma), cancellationToken);
 
+            if (parecerConclusivo.EhNulo())
+                return await TratarParecerNaoCalculado(conselhoClasseAluno, turma, pareceresDaTurma, emAprovacao, cancellationToken);
+
             if (parecerConclusivo.Id == conselhoClasseAluno.ConselhoClasseParecerId)
                 return new ParecerConclusivoDto()
                 {
-                    Id = parecerConclusivo?.Id ?? 0,
-                    Nome = parecerConclusivo?.Nome,
+                    Id = parecerConclusivo.Id,
+                    Nome = parecerConclusivo.Nome,
                     EmAprovacao = false
                 };
 
             if (emAprovacao)
                 emAprovacao = await GerarWFAprovacao(conselhoClasseAluno, parecerConclusivo.Id, pareceresDaTurma, request.UsuarioSolicitanteId);
             else
-            {
-                var bimestre = conselhoClasseAluno.ConselhoClasse.FechamentoTurma.PeriodoEscolar.EhNulo() ? (int?)null : conselhoClasseAluno.ConselhoClasse.FechamentoTurma.PeriodoEscolar.Bimestre;
-                conselhoClasseAluno.ConselhoClasseParecerId = parecerConclusivo.Id;
-                var persistirParecerConclusivoDto = new PersistirParecerConclusivoDto()
-                {
-                    ConselhoClasseAlunoId = conselhoClasseAluno.Id,
-                    ConselhoClasseAlunoCodigo = conselhoClasseAluno.AlunoCodigo,
-                    ParecerConclusivoId = parecerConclusivo.Id,
-                    TurmaId = turma.Id,
-                    TurmaCodigo = turma.CodigoTurma,
-                    Bimestre = bimestre,
-                    AnoLetivo = turma.AnoLetivo
-                };
-                await mediator.Send(new PersistirParecerConclusivoCommand(persistirParecerConclusivoDto), cancellationToken);
-            }
+                await PersistirParecer(conselhoClasseAluno, turma, parecerConclusivo.Id, cancellationToken);
 
             return new ParecerConclusivoDto()
             {
-                Id = parecerConclusivo?.Id ?? 0,
-                Nome = parecerConclusivo?.Nome,
+                Id = parecerConclusivo.Id,
+                Nome = parecerConclusivo.Nome,
                 EmAprovacao = emAprovacao
             };
+        }
+
+        // Sem notas finais suficientes não há parecer a sugerir: remove o que foi gerado pelo sistema e preserva o informado pelo usuário.
+        private async Task<ParecerConclusivoDto> TratarParecerNaoCalculado(ConselhoClasseAluno conselhoClasseAluno, Turma turma, IEnumerable<ConselhoClasseParecerConclusivo> pareceresDaTurma, bool emAprovacao, CancellationToken cancellationToken)
+        {
+            if (!conselhoClasseAluno.ConselhoClasseParecerId.HasValue)
+                return new ParecerConclusivoDto();
+
+            if (conselhoClasseAluno.ParecerAlteradoManual || emAprovacao)
+                return new ParecerConclusivoDto()
+                {
+                    Id = conselhoClasseAluno.ConselhoClasseParecerId.Value,
+                    Nome = pareceresDaTurma.FirstOrDefault(p => p.Id == conselhoClasseAluno.ConselhoClasseParecerId)?.Nome
+                };
+
+            await PersistirParecer(conselhoClasseAluno, turma, null, cancellationToken);
+
+            return new ParecerConclusivoDto();
+        }
+
+        private async Task PersistirParecer(ConselhoClasseAluno conselhoClasseAluno, Turma turma, long? parecerConclusivoId, CancellationToken cancellationToken)
+        {
+            conselhoClasseAluno.ConselhoClasseParecerId = parecerConclusivoId;
+            var persistirParecerConclusivoDto = new PersistirParecerConclusivoDto()
+            {
+                ConselhoClasseAlunoId = conselhoClasseAluno.Id,
+                ConselhoClasseAlunoCodigo = conselhoClasseAluno.AlunoCodigo,
+                ParecerConclusivoId = parecerConclusivoId,
+                TurmaId = turma.Id,
+                TurmaCodigo = turma.CodigoTurma,
+                Bimestre = conselhoClasseAluno.ConselhoClasse.FechamentoTurma.PeriodoEscolar?.Bimestre,
+                AnoLetivo = turma.AnoLetivo
+            };
+            await mediator.Send(new PersistirParecerConclusivoCommand(persistirParecerConclusivoDto), cancellationToken);
         }
 
         private async Task<bool> GerarWFAprovacao(ConselhoClasseAluno conselhoClasseAluno, long parecerConclusivoId, IEnumerable<ConselhoClasseParecerConclusivo> pareceresDaTurma, long usuarioSolicitanteId)

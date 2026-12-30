@@ -189,5 +189,93 @@ namespace SME.SGP.Aplicacao.Teste.Queries.ParecerConclusivo
             Assert.NotNull(resultado);
             Assert.True(resultado.Aprovado);
         }
+
+        [Fact(DisplayName = "ObterParecerConclusivoAlunoQueryHandler - Não deve calcular parecer com frequência suficiente e nota final sem valor")]
+        public async Task NaoDeveCalcularParecerComNotaFinalSemValor()
+        {
+            ConfigurarCalculo("93.77", Nota(2, 8), Nota(138, null));
+
+            Assert.Null(await CalcularParecer(ObterPareceresComRetencaoPorNota()));
+        }
+
+        [Fact(DisplayName = "ObterParecerConclusivoAlunoQueryHandler - Não deve calcular continuidade dos estudos com nota final sem valor")]
+        public async Task NaoDeveCalcularContinuidadeDosEstudosComNotaFinalSemValor()
+        {
+            ConfigurarCalculo("93.77", Nota(2, null), Nota(138, null));
+
+            Assert.Null(await CalcularParecer(ObterPareceresSomenteFrequencia()));
+        }
+
+        [Fact(DisplayName = "ObterParecerConclusivoAlunoQueryHandler - Deve reter por frequência mesmo com nota final sem valor")]
+        public async Task DeveReterPorFrequenciaMesmoComNotaFinalSemValor()
+        {
+            ConfigurarCalculo("58.88", Nota(2, null), Nota(138, null));
+
+            Assert.Equal(5, (await CalcularParecer(ObterPareceresComRetencaoPorNota())).Id);
+            Assert.Equal(5, (await CalcularParecer(ObterPareceresSomenteFrequencia())).Id);
+        }
+
+        [Fact(DisplayName = "ObterParecerConclusivoAlunoQueryHandler - Deve manter o cálculo por nota e continuidade quando todas as notas possuem valor")]
+        public async Task DeveManterCalculoQuandoTodasNotasPossuemValor()
+        {
+            ConfigurarCalculo("93.77", Nota(2, 8), Nota(138, 4));
+
+            Assert.Equal(4, (await CalcularParecer(ObterPareceresComRetencaoPorNota())).Id);
+            Assert.Equal(3, (await CalcularParecer(ObterPareceresSomenteFrequencia())).Id);
+        }
+
+        [Fact(DisplayName = "ObterParecerConclusivoAlunoQueryHandler - Deve considerar a nota do conselho quando a do fechamento está sem valor")]
+        public async Task DeveConsiderarNotaDoConselhoQuandoFechamentoSemValor()
+        {
+            ConfigurarCalculo("93.77", Nota(2, null), Nota(2, 8, conselhoClasseAlunoId: 1));
+
+            Assert.True((await CalcularParecer(ObterPareceresComRetencaoPorNota())).Aprovado);
+        }
+
+        private static NotaConceitoFechamentoConselhoFinalDto Nota(long componente, double? nota, long conselhoClasseAlunoId = 0)
+            => new() { ComponenteCurricularCodigo = componente, Nota = nota, ConselhoClasseAlunoId = conselhoClasseAlunoId, FechamentoNotaId = componente };
+
+        private Task<ConselhoClasseParecerConclusivo> CalcularParecer(IEnumerable<ConselhoClasseParecerConclusivo> pareceres)
+            => queryHandler.Handle(new ObterParecerConclusivoAlunoQuery("1", "1", pareceres), CancellationToken.None);
+
+        private static List<ConselhoClasseParecerConclusivo> ObterPareceresComRetencaoPorNota()
+            => new()
+            {
+                new() { Id = 2, Nome = "Promovido pelo conselho", Aprovado = true, Conselho = true },
+                new() { Id = 4, Nome = "Retido", Aprovado = false, Conselho = true, Nota = true },
+                new() { Id = 5, Nome = "Retido por frequência", Aprovado = false, Frequencia = true },
+                new() { Id = 7, Nome = "Promovido", Aprovado = true, Frequencia = true, Nota = true }
+            };
+
+        private static List<ConselhoClasseParecerConclusivo> ObterPareceresSomenteFrequencia()
+            => new()
+            {
+                new() { Id = 3, Nome = "Continuidade dos estudos", Aprovado = true, Frequencia = true },
+                new() { Id = 5, Nome = "Retido por frequência", Aprovado = false, Frequencia = true }
+            };
+
+        private void ConfigurarCalculo(string frequenciaGlobal, params NotaConceitoFechamentoConselhoFinalDto[] notas)
+        {
+            mediator.Setup(x => x.Send(It.IsAny<ObterTurmaComUeEDrePorCodigoQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Turma() { CodigoTurma = "1", TipoTurma = TipoTurma.Regular, AnoLetivo = DateTimeExtension.HorarioBrasilia().Year, Ue = new() });
+            mediator.Setup(x => x.Send(It.IsAny<ObterTodosAlunosNaTurmaQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<AlunoPorTurmaResposta>() { new() });
+            mediator.Setup(x => x.Send(It.IsAny<ObterTurmaCodigosAlunoPorAnoLetivoAlunoTipoTurmaQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<string>());
+            mediator.Setup(x => x.Send(It.IsAny<ObterConsultaFrequenciaGeralAlunoPorTurmasQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(double.Parse(frequenciaGlobal, System.Globalization.CultureInfo.InvariantCulture).ToString());
+            mediator.Setup(x => x.Send(It.Is<ObterValorParametroSistemaTipoEAnoQuery>(y => y.Tipo == TipoParametroSistema.PercentualFrequenciaCritico), It.IsAny<CancellationToken>()))
+                .ReturnsAsync("75");
+            mediator.Setup(x => x.Send(It.Is<ObterValorParametroSistemaTipoEAnoQuery>(y => y.Tipo == TipoParametroSistema.PercentualFrequenciaCriticoBaseNacional), It.IsAny<CancellationToken>()))
+                .ReturnsAsync("50");
+            mediator.Setup(x => x.Send(It.Is<ObterValorParametroSistemaTipoEAnoQuery>(y => y.Tipo == TipoParametroSistema.MediaBimestre), It.IsAny<CancellationToken>()))
+                .ReturnsAsync("5");
+            mediator.Setup(x => x.Send(It.IsAny<ObterUsuarioLogadoQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Usuario());
+            mediator.Setup(x => x.Send(It.IsAny<ObterComponentesCurricularesPorTurmasCodigoQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<DisciplinaDto>() { new() });
+            mediator.Setup(x => x.Send(It.IsAny<ObterNotasFinaisConselhoFechamentoPorAlunoTurmasQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(notas);
+        }
     }
 }

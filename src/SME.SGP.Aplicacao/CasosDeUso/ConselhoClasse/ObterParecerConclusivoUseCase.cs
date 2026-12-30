@@ -41,7 +41,7 @@ namespace SME.SGP.Aplicacao
                 return new ParecerConclusivoDto() { EmAprovacao = false };
             
             var conselhoClasseAluno = await repositorioConselhoClasseAlunoConsulta.ObterPorConselhoClasseAlunoCodigoAsync(parecerConclusivoConsultaDto.ConselhoClasseId, parecerConclusivoConsultaDto.AlunoCodigo);
-            if (!turma.EhAnoAnterior() && (conselhoClasseAluno.EhNulo() || !conselhoClasseAluno.ConselhoClasseParecerId.HasValue) && fechamentoTurma.PeriodoEscolarId.EhNulo())
+            if (!turma.EhAnoAnterior() && (conselhoClasseAluno.EhNulo() || conselhoClasseAluno.DeveGerarParecerConclusivo()) && fechamentoTurma.PeriodoEscolarId.EhNulo())
                 return await mediator.Send(new GerarParecerConclusivoPorConselhoFechamentoAlunoCommand(parecerConclusivoConsultaDto.ConselhoClasseId, parecerConclusivoConsultaDto.FechamentoTurmaId, parecerConclusivoConsultaDto.AlunoCodigo));
             
             var parecerConclusivoDto = new ParecerConclusivoDto()

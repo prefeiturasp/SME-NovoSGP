@@ -19,5 +19,7 @@ namespace SME.SGP.Dominio
         public bool Excluido { get; set; }
         public bool Migrado { get; set; }      
         public bool ParecerAlteradoManual { get; set; }
+        public bool DeveGerarParecerConclusivo()
+            => !ConselhoClasseParecerId.HasValue && !ParecerAlteradoManual;
     }
 }

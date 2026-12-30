@@ -24,7 +24,7 @@ namespace SME.SGP.Aplicacao
             if (conselhoClasseAluno is null)
                 return new ParecerConclusivoDto();
 
-            if (!turma.EhAnoAnterior() && !conselhoClasseAluno.ConselhoClasseParecerId.HasValue)
+            if (!turma.EhAnoAnterior() && conselhoClasseAluno.DeveGerarParecerConclusivo())
                 parecerConclusivoDto = await mediator.Send(new GerarParecerConclusivoPorConselhoFechamentoAlunoCommand(
                                         conselhoClasseAluno.ConselhoClasseId,
                                         conselhoClasseAluno.ConselhoClasse.FechamentoTurmaId,
