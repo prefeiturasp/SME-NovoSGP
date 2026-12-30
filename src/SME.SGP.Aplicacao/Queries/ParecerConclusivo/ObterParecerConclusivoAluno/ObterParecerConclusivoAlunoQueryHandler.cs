@@ -309,7 +309,7 @@ namespace SME.SGP.Aplicacao
 
         private async Task<(bool ExisteNotaConselho, bool ValidacaoNotaConselho)> ValidarParecerPorConselho(IReadOnlyCollection<NotaConceitoFechamentoConselhoFinalDto> notasConselhoClasse, int anoLetivo)
         {
-            if (!notasConselhoClasse.Any())
+            if (notasConselhoClasse.Count == 0)
                 return (false, false);
 
             var tipoNota = notasConselhoClasse.First().ConceitoId.HasValue ? TipoNota.Conceito : TipoNota.Nota;
