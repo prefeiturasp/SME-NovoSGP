@@ -81,6 +81,11 @@ namespace SME.SGP.Aplicacao
                 var lancaNota = await mediator.Send(new ObterComponenteLancaNotaQuery((long)filtro.ComponenteCurricularId));
                 componentesComNotaFechamentoOuConselho.Add(new ComponenteCurricularDto() { Codigo = filtro.ComponenteCurricularId.ToString(), LancaNota = lancaNota });
             }
+
+            // O parecer do consolidado deve refletir o do conselho também para estudantes inativos e quando for limpo
+            if (!filtro.Bimestre.HasValue || filtro.Bimestre == 0)
+                consolidadoTurmaAluno.ParecerConclusivoId = await ObterParecerConclusivoId(filtro);
+
             if (!filtro.Inativo && componentesComNotaFechamentoOuConselho.Any())
             {
                 var codigosComplementares = await ObterTurmasComplementaresEOL(turma, filtro.AlunoCodigo);
@@ -92,14 +97,6 @@ namespace SME.SGP.Aplicacao
 
                 if (componentesDaTurmaES.NaoEhNulo() && componentesDaTurmaES.Any())
                 {
-                    if (!filtro.Bimestre.HasValue || filtro.Bimestre == 0)
-                    {
-                        var fechamento = await mediator.Send(new ObterFechamentoPorTurmaPeriodoQuery() { TurmaId = filtro.TurmaId });
-                        var conselhoClasse = fechamento != null ? await mediator.Send(new ObterConselhoClassePorFechamentoIdQuery(fechamento.Id)) : null;
-                        var conselhoClasseAluno = conselhoClasse != null ? await mediator.Send(new ObterConselhoClasseAlunoPorAlunoCodigoConselhoIdQuery(conselhoClasse.Id, filtro.AlunoCodigo)) : null;
-                        consolidadoTurmaAluno.ParecerConclusivoId = conselhoClasseAluno?.ConselhoClasseParecerId;
-                    }
-
                     //Exceção de disciplina ED. Fisica para modalidade EJA
                     if (turma.EhEJA())
                         componentesDaTurmaES = componentesDaTurmaES.Where(a => a.Codigo != EdFisica);
@@ -158,6 +155,15 @@ namespace SME.SGP.Aplicacao
                 await mediator.Send(new SalvarLogViaRabbitCommand($"Ocorreu um erro na persistência da consolidação do conselho de classe da turma aluno/nota", LogNivel.Critico, LogContexto.ConselhoClasse, ex.Message, "SGP", ex.StackTrace, ex.InnerException?.ToString()));
                 throw;
             }
+        }
+
+        private async Task<long?> ObterParecerConclusivoId(MensagemConsolidacaoConselhoClasseAlunoDto filtro)
+        {
+            var fechamento = await mediator.Send(new ObterFechamentoPorTurmaPeriodoQuery() { TurmaId = filtro.TurmaId });
+            var conselhoClasse = fechamento.NaoEhNulo() ? await mediator.Send(new ObterConselhoClassePorFechamentoIdQuery(fechamento.Id)) : null;
+            var conselhoClasseAluno = conselhoClasse.NaoEhNulo() ? await mediator.Send(new ObterConselhoClasseAlunoPorAlunoCodigoConselhoIdQuery(conselhoClasse.Id, filtro.AlunoCodigo)) : null;
+
+            return conselhoClasseAluno?.ConselhoClasseParecerId;
         }
 
         private bool PodeAdicionarNota(

@@ -69,6 +69,29 @@ namespace SME.SGP.Aplicacao.Teste.CasosDeUso.ConselhoClasse
         }
 
         [Fact]
+        public async Task Executar_Quando_Parecer_Limpo_Manualmente_Nao_Deve_Gerar_Novo_Parecer()
+        {
+            var turma = new Turma { AnoLetivo = DateTime.Now.Year };
+            var conselhoAluno = new ConselhoClasseAluno
+            {
+                Id = 1,
+                ConselhoClasseParecerId = null,
+                ParecerAlteradoManual = true,
+                ConselhoClasse = new SME.SGP.Dominio.ConselhoClasse { FechamentoTurmaId = 99 }
+            };
+
+            _mediatorMock.Setup(m => m.Send(It.IsAny<ObterTurmaPorCodigoQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(turma);
+            _mediatorMock.Setup(m => m.Send(It.IsAny<ObterPorConselhoClasseAlunoPorTurmaAlunoBimestreQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(conselhoAluno);
+            _mediatorMock.Setup(m => m.Send(It.IsAny<ObterSePossuiParecerEmAprovacaoQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync((WFAprovacaoParecerConclusivo)null);
+
+            var resultado = await _useCase.Executar("turma", "aluno");
+
+            Assert.Equal(0, resultado.Id);
+            Assert.Null(resultado.Nome);
+            _mediatorMock.Verify(m => m.Send(It.IsAny<GerarParecerConclusivoPorConselhoFechamentoAlunoCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
         public async Task Executar_Quando_Turma_De_Ano_Anterior_Deve_Retornar_Parecer_Existente()
         {
             var turma = new Turma { AnoLetivo = DateTime.Now.Year - 1 };

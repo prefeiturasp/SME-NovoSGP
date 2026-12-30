@@ -172,6 +172,25 @@ namespace SME.SGP.Aplicacao.Teste.CasosDeUso
             Assert.True(retorno);
         }
         
+        [Theory]
+        [InlineData(0, null, null)]
+        [InlineData(0, 5L, 5L)]
+        [InlineData(1, null, 4L)]
+        public async Task Deve_atualizar_parecer_do_consolidado_de_inativo_somente_no_bimestre_final(int bimestre, long? parecerConselho, long? parecerEsperado)
+        {
+            MediatorRepositorioSetup("9", 101);
+            mediator.Setup(a => a.Send(It.IsAny<ObterConselhoClasseConsolidadoPorTurmaAlunoQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ConselhoClasseConsolidadoTurmaAluno { Id = 1, AlunoCodigo = "9", TurmaId = 101, ParecerConclusivoId = 4 });
+            mediator.Setup(a => a.Send(It.IsAny<ObterConselhoClasseAlunoPorAlunoCodigoConselhoIdQuery>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ConselhoClasseAluno { ConselhoClasseParecerId = parecerConselho });
+
+            var mensagem = new MensagemConsolidacaoConselhoClasseAlunoDto("9", 101, bimestre, inativo: true, ehParecer: true);
+            var retorno = await consolidacaoTurmaConselhoClasseAlunoUseCase.Executar(new MensagemRabbit(JsonSerializer.Serialize(mensagem)));
+
+            Assert.True(retorno);
+            mediator.Verify(a => a.Send(It.Is<SalvarConselhoClasseConsolidadoTurmaAlunoCommand>(c => c.ConselhoClasseConsolidadoTurmaAluno.ParecerConclusivoId == parecerEsperado), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
         private void MediatorRepositorioSetup(string alunoCodigo, int turmaId)
         {
             mediator.Setup(a => a.Send(It.IsAny<ObterComponentesParaFechamentoAcompanhamentoCCAlunoQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(new List<long>() { 1000 });

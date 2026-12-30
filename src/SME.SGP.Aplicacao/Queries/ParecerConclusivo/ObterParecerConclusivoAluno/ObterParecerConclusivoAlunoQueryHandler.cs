@@ -79,6 +79,11 @@ namespace SME.SGP.Aplicacao
 
             var parecerFrequencia = ObterParecerValidacao(true);
 
+            // Com frequência suficiente, o parecer só é calculado quando todas as notas/conceitos finais possuem valor
+            var notasFinais = await ObterNotasFinaisVigentes(request.AlunoCodigo, turmasCodigos);
+            if (notasFinais.Any(n => !n.NotaConceito.HasValue))
+                return null;
+
             // Nota
             if (!Filtrar(request.PareceresDaTurma.Where(c => c.Nota), "Nota"))
                 return parecerFrequencia;
@@ -89,7 +94,7 @@ namespace SME.SGP.Aplicacao
             if (!Filtrar(request.PareceresDaTurma.Where(c => c.Conselho), "Conselho"))
                 return parecerNota;
 
-            var validacaoConselho = await ValidarParecerPorConselho(request.AlunoCodigo, turmasCodigos, turma.AnoLetivo);
+            var validacaoConselho = await ValidarParecerPorConselho(notasFinais, turma.AnoLetivo);
             if (!validacaoConselho.ExisteNotaConselho)
                 return parecerNota;
 
@@ -289,15 +294,23 @@ namespace SME.SGP.Aplicacao
         #endregion
 
         #region Conselho
-        private async Task<(bool ExisteNotaConselho, bool ValidacaoNotaConselho)> ValidarParecerPorConselho(string alunoCodigo, string[] turmasCodigos, int anoLetivo)
+        private async Task<List<NotaConceitoFechamentoConselhoFinalDto>> ObterNotasFinaisVigentes(string alunoCodigo, string[] turmasCodigos)
         {
-            var notasConselhoClasse = await mediator.Send(new ObterNotasFinaisConselhoFechamentoPorAlunoTurmasQuery(turmasCodigos, alunoCodigo));
-            if (notasConselhoClasse.EhNulo() || !notasConselhoClasse.Any())
+            var notasFinais = await mediator.Send(new ObterNotasFinaisConselhoFechamentoPorAlunoTurmasQuery(turmasCodigos, alunoCodigo));
+            if (notasFinais.EhNulo())
+                return new List<NotaConceitoFechamentoConselhoFinalDto>();
+
+            return notasFinais
+                .OrderByDescending(c => c.ConselhoClasseAlunoId)
+                .ThenByDescending(c => c.FechamentoNotaId)
+                .DistinctBy(c => c.ComponenteCurricularCodigo)
+                .ToList();
+        }
+
+        private async Task<(bool ExisteNotaConselho, bool ValidacaoNotaConselho)> ValidarParecerPorConselho(IReadOnlyCollection<NotaConceitoFechamentoConselhoFinalDto> notasConselhoClasse, int anoLetivo)
+        {
+            if (!notasConselhoClasse.Any())
                 return (false, false);
-            else
-                notasConselhoClasse = notasConselhoClasse.Any(x => x.ConselhoClasseAlunoId != 0) ?
-                    notasConselhoClasse.OrderByDescending(c => c.ConselhoClasseAlunoId).ThenByDescending(c => c.FechamentoNotaId).DistinctBy(c => c.ComponenteCurricularCodigo)
-                    : notasConselhoClasse.OrderByDescending(c => c.FechamentoNotaId).DistinctBy(c => c.ComponenteCurricularCodigo);
 
             var tipoNota = notasConselhoClasse.First().ConceitoId.HasValue ? TipoNota.Conceito : TipoNota.Nota;
             return (true, tipoNota == TipoNota.Nota ?
