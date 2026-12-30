@@ -61,7 +61,7 @@ namespace SME.SGP.Dominio.Servicos.Teste
             Assert.Equal(notaDigitada, Assert.Single(consolidacoes).Nota);
         }
 
-        private Task SalvarNota(double? notaGravada, double? notaDigitada)
+        private Task<AuditoriaPersistenciaDto> SalvarNota(double? notaGravada, double? notaDigitada)
         {
             var aluno = new FechamentoAluno { Id = 1, AlunoCodigo = "1" };
             if (notaGravada.HasValue)
